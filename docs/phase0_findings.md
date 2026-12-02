@@ -95,3 +95,4 @@ There's no reliable global role: `Student` (role_id 1) is a COURSE-scope role. T
 - **PR-02: include ungraded quizzes.** The common-quiz rule counts all published, visible quizzes; `params.graded_only = false`. This deviates from the catalogue's "ONLY GRADED QUIZ".
 - **`nudge_queue`: no partition expiry** during the pilot.
 - **Scheduled query runs as** `miva-mind2-0-runner@gen-lang-client-0625543859.iam.gserviceaccount.com`.
+- **Object names (changed from the brief):** the dev-team view is `mart_nudges_active` (was `v_nudges_active`), matching the dataset's `mart_*` convention for consumer-facing objects. `student_nudge_state` is now `nudge_student_state`, so internal tables sort together under `nudge_`. `nudge_catalogue`, `nudge_queue`, `nudge_run_log` and `sp_nudge_*` are unchanged.

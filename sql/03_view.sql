@@ -1,5 +1,5 @@
 -- Step 1c: the dev-team view (brief section 5.5). One row per nudge currently showing.
-CREATE OR REPLACE VIEW `gen-lang-client-0625543859.unified_schema_prod.v_nudges_active` AS
+CREATE OR REPLACE VIEW `gen-lang-client-0625543859.unified_schema_prod.mart_nudges_active` AS
 WITH last_run AS (
   -- latest successful evaluation of each nudge in the last 7 days
   SELECT nudge_id, MAX(run_date) AS run_date

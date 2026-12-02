@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS `gen-lang-client-0625543859.unified_schema_prod.nudge
   updated_at         TIMESTAMP NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS `gen-lang-client-0625543859.unified_schema_prod.student_nudge_state` (
+CREATE TABLE IF NOT EXISTS `gen-lang-client-0625543859.unified_schema_prod.nudge_student_state` (
   campus_user_id            INT64 NOT NULL,   -- users.id
   sis_student_id            STRING NOT NULL,  -- users.external_id
   first_name                STRING,
