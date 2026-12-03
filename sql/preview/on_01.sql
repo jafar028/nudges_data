@@ -82,11 +82,11 @@ SELECT * FROM (
     s.campus_user_id, s.sis_student_id,
     CAST(NULL AS INT64) AS course_id, CAST(NULL AS INT64) AS item_id,
     TO_JSON(STRUCT(s.first_name AS first_name, s.programme AS programme, s.cohort AS cohort)) AS payload,
-    TO_JSON(STRUCT(s.first_seen_on_roster_date AS first_seen_on_roster_date, CURRENT_DATE('Africa/Lagos') AS go_live_date)) AS trigger_snapshot
+    TO_JSON(STRUCT(s.first_seen_on_roster_date AS first_seen_on_roster_date, DATE '2026-12-03' AS go_live_date)) AS trigger_snapshot
   FROM state_preview AS s
   WHERE s.is_active
     AND s.campus_user_id IN (SELECT campus_user_id FROM roster)
-    AND s.first_seen_on_roster_date > CURRENT_DATE('Africa/Lagos')
+    AND s.first_seen_on_roster_date > DATE '2026-12-03'
     AND NOT EXISTS (SELECT 1 FROM `gen-lang-client-0625543859.unified_schema_prod.nudge_queue` AS q
                     WHERE q.nudge_id = "ON-01" AND q.campus_user_id = s.campus_user_id
                       AND q.run_date < CURRENT_DATE('Africa/Lagos'))
