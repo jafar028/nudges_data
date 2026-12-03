@@ -1,64 +1,61 @@
-# Step 2: student state and pilot nudge procedures
+# How the nudges work
 
-Written 3 December 2026. **Not yet created in BigQuery.** The procedure files have passed dry-runs. The trigger
-logic was checked with read-only previews (`sql/preview/*.sql`) that read the student filter directly.
+## The big picture
 
-## Layout
+Every morning, the job does three things:
 
-| File | What it is |
+1. **Update the student list.** Who is a student today, their name, programme, advisor and first login.
+2. **Check each nudge's rule.** For every student, does "you haven't opened this course" (or any other rule) apply today?
+3. **Save the answers.** Each match is saved as one row. The app reads the matches that are current.
+
+A student sees every nudge that applies to them. There's no ranking and no limit.
+
+## The two kinds of nudge
+
+- **Ongoing nudges** (most of them) stay up for as long as the situation lasts. "You haven't submitted this assignment" shows every day until the student submits, then it disappears by itself.
+- **One-off nudges** fire once and stay visible for 7 days. "Welcome to MIND" is one.
+
+An ongoing nudge keeps the same ID while it lasts, so the app shows one item that updates rather than a new item every day. If the situation ends and later comes back, that counts as a new nudge with a new ID.
+
+## The nudges in the pilot
+
+| Nudge | When it shows | Today |
+| --- | --- | --- |
+| **ON-01 Meet MIND** | A student added to Campus after go-live (3 Dec 2026). Fires once. | 0 students. Nobody is new yet. |
+| **H24-02 Course not opened** | 24 hours after the student's term starts (or after they enrol, if that's later), and they still haven't opened a course. | 8 students |
+| **H24-05 No first activity** | 24 hours after the student first logged in, and they haven't done anything in any course yet: no page, video, quiz or assignment. The nudge suggests a first step. | 406 students |
+| **PR-02 Behind on quizzes** | In a class of 10 or more, the student has tried fewer than half of the quizzes most of the class has already done. Counts graded and ungraded quizzes. | 35 students |
+| **PR-06 Assignment not submitted** | An assignment with a due date is open to the student and they haven't submitted it. | 464 students |
+| **PR-08 Course gone quiet** | The student hasn't done anything in one course for 21 days, but is still active in another course. | 176 students |
+| **ON-06 Welcome back** | Built but switched off. Fires once for returning students on the first day of a new term. | – |
+
+The numbers (24 hours, 21 days, half the class and so on) are kept in the catalogue table (`nudge_catalogue`, in the `params` column), so they can be changed without touching any code.
+
+## Where the information comes from
+
+All nudges use the Campus data directly, for every student. The MIND engine results (DBA only) were used to double-check: for "course gone quiet", our numbers matched the engine's exactly.
+
+## Choices worth knowing about
+
+- **"Opened a course"** counts any sign at all that the student was in the course: a page view, a video, a quiz, an assignment, or Campus's own "last opened" date. Campus's "last opened" date on its own often misses visits.
+- **"Done something"** (H24-05) also counts watching a video or opening an activity. Otherwise a student who had been watching lectures would still be nudged.
+- **"Gone quiet"** only applies to courses where the student has done something before. A course they never touched comes under "course not opened" instead.
+- **"Next activity"** is the first thing in the course the student hasn't finished, in course order.
+- **ON-06 warning:** don't switch it on until the next term's start date is set. If the date is in the past, every returning student gets "Welcome back" straight away.
+
+## Known gaps
+
+- **H24-05 message:** it says "it takes about {duration}", but Campus doesn't record how long activities take. The message needs rewording.
+- **Weak suggestions:** the suggested next activity is often an "Announcements" item, because that's usually first in the course.
+- **Exams:** some exams are set up as assignments, so PR-06 nudges about them too.
+
+## Where things live
+
+| What | Where |
 | --- | --- |
-| `sql/triggers/_student_source.sql` | Student filter and attributes (Phase 0, section 6) |
-| `sql/triggers/<id>.sql` | One SELECT per nudge, with thresholds declared as `-- @param` lines |
-| `sql/templates/nudge_procedure.sql.tmpl` | Steps shared by every nudge: params, previous run, roster, scope and duplicate guards, carry-forward, transaction, run log, error handling |
-| `sql/templates/_roster.sql`, `_course_touch.sql`, `_next_activity.sql` | Shared fragments |
-| `tools/build_procedures.py` | Generates `sql/10_*.sql`, `sql/20_sp_nudge_*.sql` and `sql/preview/*.sql`. Edit the inputs, then re-run it |
+| Each nudge's rule | `sql/triggers/<nudge>.sql` |
+| The steps every nudge shares | `sql/templates/` |
+| The script that builds the final procedures from the two above | `tools/build_procedures.py` |
+| The built procedures (don't edit by hand) | `sql/10_*.sql`, `sql/20_*.sql` |
 
-Factoring: BigQuery procedures can't take a table as an argument, so the shared part is a text template, not a
-called procedure. Each generated procedure is self-contained.
-
-## Procedure behaviour
-
-- **`sp_nudge_refresh_student_state(p_run_date)`**: a MERGE on `campus_user_id`.
-  - `first_seen_on_roster_date` is never overwritten.
-  - `first_login_at` is set once: the earliest `user_logged_in` event, falling back to `users.last_login_at`.
-  - A change of advisor is recorded in `previous_success_advisor` and `advisor_changed_date`. A blank advisor in SIS doesn't wipe the stored one.
-  - Students who drop out of the filter get `is_active = FALSE`.
-  - It refuses to run if the source returns 0 rows or has duplicate IDs.
-  - It sets ON-01's `go_live_date` once, while that value is still null.
-  - It logs `STUDENT_STATE` to `nudge_run_log` and re-raises on failure, so the orchestrator stops.
-- **`sp_nudge_<id>(p_run_date)`**: brief section 6.1, plus:
-  - `run_id` includes the start time, so same-day re-runs get distinct IDs.
-  - A missing threshold fails the run (logged) instead of defaulting, except PR-02's `graded_only`, which defaults to TRUE.
-  - The run fails if a candidate row doesn't match the nudge's scope, or if there are duplicate keys.
-  - If the transaction fails, an inner handler rolls it back; the outer handler logs `failed` and doesn't re-raise.
-- **Reference time** is `CURRENT_TIMESTAMP()` at the moment of the run. `p_run_date` labels the evaluation and is used for day counts (Africa/Lagos dates). A back-filled date is evaluated against current source data.
-
-## Per nudge (previews on 3 Dec 2026; 2,125 students: 126 DBA, 1,999 non-DBA)
-
-| Nudge | Source | Rows | Students | Share | Notes |
-| --- | --- | --- | --- | --- | --- |
-| ON-01 | Campus `users.created_at` via student state | 0 | 0 | – | Correct: nobody is newer than go-live yet |
-| H24-02 | backend + telemetry + SIS term start | 14 | 8 | 6% of DBA | Clock starts at the later of enrolment and SIS semester start. Before that change: 9,645 rows, 1,835 students (86%), almost all pre-term. The 4 DBA students it now drops have a 1 Jan 2027 semester start |
-| H24-05 | backend + telemetry | 407 | 407 | 19% | Non-DBA 404, DBA 3 |
-| PR-02 | backend (common-quiz fallback, graded_only = false) | 71 | 35 | DBA 28% | 3 DBA courses qualify; no non-DBA course does yet |
-| PR-06 | backend, due-date filter | 1,384 | 464 | 22% | Only assignments with a due date (past-due ones still count while open). Non-DBA: 1,078 rows, 362 students, 3 assignments. DBA: 306 rows, 102 students (81%), 8 assignments. Before the filter: 25,448 rows, 2,078 students (98%) |
-| PR-08 | backend + telemetry | 320 | 176 | 8% | DBA result matches `fm_engagement` exactly (30 of 30 pairs, same day counts) |
-| ON-06 (inactive) | student state | 61 | 61 | – | Fires now because `term_start_date` is still 2026-09-01; see warning below |
-
-No preview produced a duplicate key.
-
-## Deviations from the brief's section 7
-
-- **H24-02 clock (decision 3 Dec 2026):** the grace period runs from the later of enrolment start and the SIS `current_semester_start_date` (`params.start_at_term_start = true`). Without a SIS date it falls back to enrolment start.
-- **PR-06 due-date filter (decision 3 Dec 2026):** only assignments with a `due_date` are nudged (`params.require_due_date = true`); past-due ones still count while open (`params.include_past_due = true`). `sql/04_catalogue_params_step2.sql` writes these values into the catalogue in step 3. Until then the procedures default to the same values.
-
-- **All pilot nudges use backend and telemetry for every student** (decision: same logic for DBA and non-DBA). MIND outputs are used only to cross-check.
-- **H24-02 "never opened"**: requires all three of: no `last_access_at`, no course telemetry, and no progress, quiz, assignment or video rows. `last_access_at` alone isn't enough (Phase 0).
-- **H24-05 "learning activity"**: also counts video watch progress and learning telemetry (`activity_viewed`, `video_*`, `quiz_*`, …), not just progress rows, quiz attempts and submissions. Otherwise a student who watched videos would be nudged.
-- **H24-05 template**: `{duration}` has no source on Campus, so the payload omits it. The template needs editing (or a duration source).
-- **PR-02**: no `BEHIND_ON_QUIZZES` flag exists on Campus. The common-quiz rule counts graded and ungraded quizzes. Quiz activities without a `course_quizzes` row are included when `graded_only = false`.
-- **PR-08**: "opened this term" is read as "has done learning work in the course before". Opened-only courses with no learning work never go quiet.
-- **Payload keys** follow the template placeholders, plus the brief's ID keys: `unopened_courses` (H24-02), `first_activity` (H24-05), `next_quiz` (PR-02), `next_activity` (PR-08).
-- **Completion** (next activity): a progress row with `mark_as_done` or `mark_completed`, a submitted quiz attempt, or an assignment submission. Campus has no `completed` action.
-- **ON-06**: the term calendar is `params.term_start_date`. Each student also has a no-second-row-this-term guard.
-  **Warning:** activating ON-06 while `term_start_date` is in the past fires it at once for every returning student.
+To change a rule, edit its file in `sql/triggers`, run the script, and re-create the procedure. To change a number, edit the catalogue.
