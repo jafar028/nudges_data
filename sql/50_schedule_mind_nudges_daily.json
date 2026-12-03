@@ -1,0 +1,7 @@
+{
+  "displayName": "mind_nudges_daily",
+  "dataSourceId": "scheduled_query",
+  "schedule": "every day 06:00",
+  "disabled": true,
+  "params": {"query": "CALL `gen-lang-client-0625543859.unified_schema_prod.sp_nudge_run_daily`();"}
+}
