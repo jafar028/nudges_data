@@ -6,7 +6,7 @@
 - The student list has been loaded for the first time: **2,125 students**.
 - "Meet MIND" counts **3 December 2026** as go-live. Only students added after today will get it.
 - Today's nudges are saved: **2,194 nudges for 922 students**. All of them show in `mart_nudges_active`.
-- The daily schedule isn't set up yet. That's the next step.
+- The daily run and its schedule are set up, but the schedule is switched off until Jafar says go. See `daily_run.md`.
 
 ## Today's numbers
 

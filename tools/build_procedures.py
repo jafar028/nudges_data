@@ -11,6 +11,7 @@ Inputs (all in sql/):
 Outputs:
   sql/10_sp_nudge_refresh_student_state.sql
   sql/20_sp_nudge_<id>.sql                    CREATE OR REPLACE PROCEDURE, one per trigger
+  sql/40_sp_nudge_run_daily.sql               the daily run, from templates/run_daily.sql.tmpl
   sql/preview/<id>.sql                        the trigger as one standalone SELECT, for dry-runs and
                                               read-only previews before anything is created. It reads the
                                               student filter directly instead of nudge_student_state.
@@ -138,6 +139,20 @@ def main():
                    f"roster AS (\n{roster_lit.rstrip()}\n)\n"
                    f"SELECT * FROM (\n{indent(body, 2)}\n)\n")
         (SQL / "preview" / f"{slug}.sql").write_text(preview)
+
+    # daily run: one CALL per nudge procedure (BigQuery can't CALL a name built at run time)
+    slugs = [t.stem for t in sorted((SQL / "triggers").glob("[!_]*.sql"))]
+    lines = []
+    for i, slug in enumerate(slugs):
+        nid = slug.upper().replace("_", "-")
+        lines.append(f"      {'IF' if i == 0 else 'ELSEIF'} n.nudge_id = '{nid}' THEN\n"
+                     f"        CALL `{DS}.sp_nudge_{slug}`(v_run_date);")
+    lines.append("      ELSE\n        RAISE USING MESSAGE = FORMAT('%s is switched on but has no procedure', n.nudge_id);\n"
+                 "      END IF;\n      SET v_ran = v_ran + 1;")
+    daily = read("templates/run_daily.sql.tmpl").replace("{{DISPATCH}}", "\n".join(lines))
+    assert "{{" not in daily
+    (SQL / "40_sp_nudge_run_daily.sql").write_text(daily)
+    written.append("40_sp_nudge_run_daily.sql")
 
     print("\n".join(written))
 
