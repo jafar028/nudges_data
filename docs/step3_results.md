@@ -45,6 +45,7 @@ All test data was deleted afterwards, and every setting changed for a test was p
 - **Finished messages:** `mart_nudges_active` now has a `message` column with each sentence filled in. Only link gaps are left for the app.
 - **Better suggestions:** "Announcement(s)" pages are no longer suggested as the next thing to do.
 - **Exams:** "Assignment not submitted" keeps nudging about exams set up as assignments, as decided.
+- **Names:** Campus stores almost every first name in lowercase ("ada"). The student list now takes the name from SIS, which has it properly capitalised ("Ada"), and capitalises any name that is still all lower or all upper case. All 2,123 students on today's list now have a properly capitalised name, and so do all the messages. (23 students who have since left the list keep their old lowercase name; they get no nudges.)
 
 ## Still to decide
 

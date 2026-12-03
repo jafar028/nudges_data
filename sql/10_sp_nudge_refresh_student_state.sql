@@ -18,7 +18,13 @@ BEGIN
     SELECT
       u.id                                         AS campus_user_id,
       u.external_id                                AS sis_student_id,
-      COALESCE(NULLIF(TRIM(u.first_name), ''), NULLIF(TRIM(sis.first_name), '')) AS first_name,
+      -- Campus stores first names in lowercase. Prefer the SIS spelling when it is the same name, then
+      -- capitalise any name that is still all lower or all upper case (decision 3 Dec 2026).
+      (SELECT IF(nm IN (LOWER(nm), UPPER(nm)), INITCAP(nm), nm)
+       FROM UNNEST([CASE
+         WHEN LOWER(TRIM(sis.first_name)) = LOWER(TRIM(u.first_name)) THEN TRIM(sis.first_name)
+         ELSE COALESCE(NULLIF(TRIM(u.first_name), ''), NULLIF(TRIM(sis.first_name), ''))
+       END]) AS nm) AS first_name,
       sis.current_program                          AS programme,
       sis.current_cohort                           AS cohort,
       sis.current_semester                         AS current_semester,
