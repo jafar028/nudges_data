@@ -12,7 +12,8 @@ BEGIN
   DECLARE v_prev_run DATE;
   DECLARE v_rows     INT64;
   DECLARE v_err      STRING;
-
+  DECLARE v_require_due_date BOOL;
+  DECLARE v_include_past_due BOOL;
   SET v_run_id = FORMAT('%s_%s_%s', v_nudge_id, FORMAT_DATE('%Y%m%d', p_run_date), FORMAT_TIMESTAMP('%H%M%S', v_started));
 
   BEGIN
@@ -23,7 +24,8 @@ BEGIN
     IF v_scope IS NULL THEN
       RAISE USING MESSAGE = FORMAT('%s is not in nudge_catalogue', v_nudge_id);
     END IF;
-
+    SET v_require_due_date = COALESCE(SAFE_CAST(JSON_VALUE(v_params, '$.require_due_date') AS BOOL), TRUE);
+    SET v_include_past_due = COALESCE(SAFE_CAST(JSON_VALUE(v_params, '$.include_past_due') AS BOOL), TRUE);
     -- 2. previous successful run of this nudge
     SET v_prev_run = (
       SELECT MAX(run_date) FROM `gen-lang-client-0625543859.unified_schema_prod.nudge_run_log`
@@ -56,7 +58,11 @@ BEGIN
       -- Open: published, visible, not deleted, in a published module; available_from NULL or past; available_until NULL or future.
       -- Assigned: assign_to_everyone (or no settings row), or the student / their cohort / their group is listed.
       -- The audience arrays are JSON; only one live assignment uses them (Phase 0), but they are honoured.
+      -- Due-date filter (decision 3 Dec 2026): with require_due_date (default TRUE) only assignments that have a
+      -- due_date are nudged; past-due ones still count while they remain open (include_past_due, default TRUE).
       -- Source: Campus backend.
+      -- @param require_due_date BOOL default TRUE
+      -- @param include_past_due BOOL default TRUE
       WITH my_groups AS (
         SELECT DISTINCT user_id, course_id, group_id
         FROM `miva-production.miva_campus_public.course_group_memberships` WHERE status = 'active'
@@ -81,6 +87,8 @@ BEGIN
         WHERE ca.kind = 'assignment' AND ca.state = 'published' AND ca.is_visible AND ca.deleted_at IS NULL
           AND (st.available_from IS NULL OR st.available_from <= v_as_of)
           AND (st.available_until IS NULL OR st.available_until > v_as_of)
+          AND (NOT v_require_due_date OR st.due_date IS NOT NULL)
+          AND (v_include_past_due OR st.due_date IS NULL OR st.due_date >= v_as_of)
           AND ca.course_id IN (SELECT course_id FROM roster)
       ),
       pairs AS (

@@ -3,7 +3,11 @@
 -- Open: published, visible, not deleted, in a published module; available_from NULL or past; available_until NULL or future.
 -- Assigned: assign_to_everyone (or no settings row), or the student / their cohort / their group is listed.
 -- The audience arrays are JSON; only one live assignment uses them (Phase 0), but they are honoured.
+-- Due-date filter (decision 3 Dec 2026): with require_due_date (default TRUE) only assignments that have a
+-- due_date are nudged; past-due ones still count while they remain open (include_past_due, default TRUE).
 -- Source: Campus backend.
+-- @param require_due_date BOOL default TRUE
+-- @param include_past_due BOOL default TRUE
 WITH my_groups AS (
   SELECT DISTINCT user_id, course_id, group_id
   FROM `miva-production.miva_campus_public.course_group_memberships` WHERE status = 'active'
@@ -28,6 +32,8 @@ open_asg AS (
   WHERE ca.kind = 'assignment' AND ca.state = 'published' AND ca.is_visible AND ca.deleted_at IS NULL
     AND (st.available_from IS NULL OR st.available_from <= v_as_of)
     AND (st.available_until IS NULL OR st.available_until > v_as_of)
+    AND (NOT v_require_due_date OR st.due_date IS NOT NULL)
+    AND (v_include_past_due OR st.due_date IS NULL OR st.due_date >= v_as_of)
     AND ca.course_id IN (SELECT course_id FROM roster)
 ),
 pairs AS (

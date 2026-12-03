@@ -38,16 +38,19 @@ called procedure. Each generated procedure is self-contained.
 | Nudge | Source | Rows | Students | Share | Notes |
 | --- | --- | --- | --- | --- | --- |
 | ON-01 | Campus `users.created_at` via student state | 0 | 0 | – | Correct: nobody is newer than go-live yet |
-| H24-02 | backend + telemetry | 9,645 | 1,835 | **86%** | Non-DBA 91% (5.3 courses each, pre-term); DBA 12 students |
+| H24-02 | backend + telemetry + SIS term start | 14 | 8 | 6% of DBA | Clock starts at the later of enrolment and SIS semester start. Before that change: 9,645 rows, 1,835 students (86%), almost all pre-term. The 4 DBA students it now drops have a 1 Jan 2027 semester start |
 | H24-05 | backend + telemetry | 407 | 407 | 19% | Non-DBA 404, DBA 3 |
 | PR-02 | backend (common-quiz fallback, graded_only = false) | 71 | 35 | DBA 28% | 3 DBA courses qualify; no non-DBA course does yet |
-| PR-06 | backend | 25,448 | 2,078 | **98%** | Non-DBA: 129 assignments with no due date, 12.7 per student. DBA: 102 students, mostly 6 assignments due in the future |
+| PR-06 | backend, due-date filter | 1,384 | 464 | 22% | Only assignments with a due date (past-due ones still count while open). Non-DBA: 1,078 rows, 362 students, 3 assignments. DBA: 306 rows, 102 students (81%), 8 assignments. Before the filter: 25,448 rows, 2,078 students (98%) |
 | PR-08 | backend + telemetry | 320 | 176 | 8% | DBA result matches `fm_engagement` exactly (30 of 30 pairs, same day counts) |
 | ON-06 (inactive) | student state | 61 | 61 | – | Fires now because `term_start_date` is still 2026-09-01; see warning below |
 
 No preview produced a duplicate key.
 
 ## Deviations from the brief's section 7
+
+- **H24-02 clock (decision 3 Dec 2026):** the grace period runs from the later of enrolment start and the SIS `current_semester_start_date` (`params.start_at_term_start = true`). Without a SIS date it falls back to enrolment start.
+- **PR-06 due-date filter (decision 3 Dec 2026):** only assignments with a `due_date` are nudged (`params.require_due_date = true`); past-due ones still count while open (`params.include_past_due = true`). `sql/04_catalogue_params_step2.sql` writes these values into the catalogue in step 3. Until then the procedures default to the same values.
 
 - **All pilot nudges use backend and telemetry for every student** (decision: same logic for DBA and non-DBA). MIND outputs are used only to cross-check.
 - **H24-02 "never opened"**: requires all three of: no `last_access_at`, no course telemetry, and no progress, quiz, assignment or video rows. `last_access_at` alone isn't enough (Phase 0).

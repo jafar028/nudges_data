@@ -96,3 +96,5 @@ There's no reliable global role: `Student` (role_id 1) is a COURSE-scope role. T
 - **`nudge_queue`: no partition expiry** during the pilot.
 - **Scheduled query runs as** `miva-mind2-0-runner@gen-lang-client-0625543859.iam.gserviceaccount.com`.
 - **Object names (changed from the brief):** the dev-team view is `mart_nudges_active` (was `v_nudges_active`), matching the dataset's `mart_*` convention for consumer-facing objects. `student_nudge_state` is now `nudge_student_state`, so internal tables sort together under `nudge_`. `nudge_catalogue`, `nudge_queue`, `nudge_run_log` and `sp_nudge_*` are unchanged.
+- **H24-02 (3 Dec 2026):** start the grace period at the later of enrolment and SIS semester start, so pre-term students aren't nudged.
+- **PR-06 (3 Dec 2026):** nudge only for assignments that have a due date.
