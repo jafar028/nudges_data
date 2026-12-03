@@ -40,8 +40,12 @@ A full run takes about two minutes and costs about 1.2 GB of BigQuery billing a 
 
 All test data was deleted afterwards, and every setting changed for a test was put back.
 
-## Things to decide
+## Changes made after the first run (3 Dec)
 
-1. **"No first activity" message:** reword it to drop "it takes about {duration}".
-2. **Better suggestions:** skip "Announcements" items when suggesting what to do next.
-3. **Exams:** should "Assignment not submitted" also nudge about exams set up as assignments?
+- **Finished messages:** `mart_nudges_active` now has a `message` column with each sentence filled in. Only link gaps are left for the app.
+- **Better suggestions:** "Announcement(s)" pages are no longer suggested as the next thing to do.
+- **Exams:** "Assignment not submitted" keeps nudging about exams set up as assignments, as decided.
+
+## Still to decide
+
+- **"No first activity" message:** it still says "It takes about {duration}", and Campus has nothing to fill that with. The sentence needs rewording in the catalogue.

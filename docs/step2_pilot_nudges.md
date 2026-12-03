@@ -40,14 +40,24 @@ All nudges use the Campus data directly, for every student. The MIND engine resu
 - **"Opened a course"** counts any sign at all that the student was in the course: a page view, a video, a quiz, an assignment, or Campus's own "last opened" date. Campus's "last opened" date on its own often misses visits.
 - **"Done something"** (H24-05) also counts watching a video or opening an activity. Otherwise a student who had been watching lectures would still be nudged.
 - **"Gone quiet"** only applies to courses where the student has done something before. A course they never touched comes under "course not opened" instead.
-- **"Next activity"** is the first thing in the course the student hasn't finished, in course order.
+- **"Next activity"** is the first thing in the course the student hasn't finished, in course order. Pages called "Announcement" or "Announcements" are skipped, because they aren't a useful next step.
+- **Exams set up as assignments** are nudged by "Assignment not submitted", like any other assignment.
 - **ON-06 warning:** don't switch it on until the next term's start date is set. If the date is in the past, every returning student gets "Welcome back" straight away.
 
 ## Known gaps
 
 - **H24-05 message:** it says "it takes about {duration}", but Campus doesn't record how long activities take. The message needs rewording.
-- **Weak suggestions:** the suggested next activity is often an "Announcements" item, because that's usually first in the course.
-- **Exams:** some exams are set up as assignments, so PR-06 nudges about them too.
+
+## What the app reads
+
+The app reads `mart_nudges_active`. Each row is one nudge a student should see right now. The columns that matter most:
+
+- `nudge_instance_id`: the ID to use when remembering that a student has read or dismissed a nudge. It stays the same for as long as the nudge lasts.
+- `message`: the finished sentence, e.g. *"Hi Ada, you haven't opened Operations Management yet. Here's a direct link: {course_links}."* The student's details are already filled in. Only link gaps (`{..._link}`, `{..._links}`) are left, for the app to swap in a real link using the IDs in `payload`.
+- `message_template`: the same sentence with every gap still empty, in case the app wants to fill it itself.
+- `payload`: the values behind the message, plus IDs (course, activity) for building links.
+
+If a new nudge message uses a gap name that hasn't been used before, rebuild the view so it knows how to fill it: add the name to `sql/templates/placeholders.txt`, run `tools/build_view.py`, then re-create the view from `sql/03_view.sql`.
 
 ## Where things live
 
