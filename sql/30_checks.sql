@@ -35,7 +35,7 @@ WITH ph AS (
   WHERE is_active AND NOT REGEXP_CONTAINS(p, r'_links?$')
 )
 SELECT ph.nudge_id, ph.p AS placeholder, COUNT(q.nudge_id) AS rows_checked,
-       COUNTIF(JSON_TYPE(JSON_QUERY(q.payload, CONCAT('$.', ph.p))) IS NULL) AS rows_missing_key
+       COUNTIF(q.nudge_id IS NOT NULL AND ph.p NOT IN UNNEST(JSON_KEYS(q.payload, 1))) AS rows_missing_key
 FROM ph
 LEFT JOIN `gen-lang-client-0625543859.unified_schema_prod.nudge_queue` AS q
   ON q.nudge_id = ph.nudge_id AND q.run_date = @run_date
